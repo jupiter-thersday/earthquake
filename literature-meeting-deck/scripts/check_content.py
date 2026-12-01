@@ -3,7 +3,7 @@
 
 usage: python3 check_content.py <deck.md> [story.md] [--json out.json] [--min-chars 110]
 
-<deck.md>   full-text readback of the deck, produced by `slidep inspect <deck.pptx> --out deck.md`
+<deck.md>   full-text readback of the deck, produced by `python3 deck_engine.py inspect <deck.pptx> --out deck.md`
 [story.md]  optional outline; when given, the planned text of each page is compared with the slide
 
 Why this exists: every other check in this skill measures geometry (is the figure big enough,
@@ -109,7 +109,7 @@ def main():
     # Heading format differs between slidep versions: "## 第 3 页" or "## 第 3 页：<title>".
     parts = re.split(r"\n## 第 (\d+) 页[：:]?[^\n]*\n", raw)[1:]
     if len(parts) < 2:
-        sys.exit("readback has no '## 第 N 页' sections: is this a slidep inspect output?")
+        sys.exit("readback has no '## 第 N 页' sections: is this a deck-engine readback (deck_engine.py inspect)?")
     pages = list(zip(parts[0::2], parts[1::2]))
     fig_areas = figure_areas(a.pptx) if a.pptx else {}
     rows, thin, labels = [], [], []

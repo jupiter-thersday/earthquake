@@ -23,6 +23,10 @@
 # Writes reports to <run_dir>/checks/ and prints one summary line per check plus the state.
 # Exit code is non-zero only if a check could not run; a failing check is reported, not hidden.
 set -u
+# usage instead of a bare "unbound variable" when run with no / too few arguments
+if [ $# -lt 3 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+  sed -n '2,10p' "$0"; exit 2
+fi
 RUN="$1"; DECK="$2"; MATERIAL="$3"; shift 3
 ALLOW=""; CFG=""
 while [ $# -gt 0 ]; do
@@ -133,10 +137,11 @@ S=$?
   --min-padding "$MIN_PAD" --max-padding "$MAX_PAD" --min-displayed-area "$MIN_AREA" --json "$CHECKS_N/layout.json" >"$OUT/layout.log" 2>&1
 L=$?
 # Fidelity needs a full-text readback of the deck. If it cannot be produced, say so instead of
-# passing silently.
+# passing silently. The readback goes through the deck engine (deck_engine.py), so the tool that
+# renders decks is chosen there, not here.
 rm -f "$RUN/readback.md"
 INSPECT_LOG="$OUT/inspect.log"
-slidep inspect "$DECK" --out "$RUN/readback.md" >"$INSPECT_LOG" 2>&1
+"$PY" "$(P "$HERE/deck_engine.py")" inspect "$DECK_N" --out "$(P "$RUN/readback.md")" >"$INSPECT_LOG" 2>&1
 if [ -f "$RUN/readback.md" ]; then
   if [ -n "$ALLOW" ]; then
     "$PY" "$(P "$HERE/check_fidelity.py")" "$(P "$RUN/readback.md")" "$MAT_N" --skip-page-numbers --allow "$ALLOW" --json "$CHECKS_N/fidelity.json" >"$OUT/fidelity.log" 2>&1

@@ -1,8 +1,8 @@
 # 组会文献汇报（literature-meeting-deck）
 
-一个 WorkBuddy 技能：**在用户给定的 PPT 模板上**做组会文献汇报。模板决定长什么样，文献决定讲什么、按什么顺序讲。
+一个**与 agent 无关**的技能：**在用户给定的 PPT 模板上**做组会文献汇报。模板决定长什么样，文献决定讲什么、按什么顺序讲。可以装到 WorkBuddy、Claude Code、Codex CLI 等任何支持开放 Agent Skills 格式的 agent 上。
 
-它不替代内置 PPT 技能的生成能力，而是在它之上加三层东西：**流程、做法规范、可执行的检查**。生成与写入仍走 `slidep template-reuse`。
+它不替代宿主内置 PPT 技能的生成能力，而是在它之上加三层东西：**流程、做法规范、可执行的检查**。生成与写入走可替换的 deck 引擎（默认 `slidep`）。
 
 ## 为什么要有它
 
@@ -40,9 +40,9 @@
 
 ```
 literature-meeting-deck/
-├── SKILL.md            技能入口：适用边界、五段流程、三类规范、输出状态、已知限制
+├── SKILL.md            技能入口（宿主中立）：适用边界、五段流程、三类规范、输出状态、已知限制
 ├── README.md           本文件
-├── sync-skill.sh       仓库 → ~/.workbuddy/skills/ 的部署副本（见下「在仓库里的位置」）
+├── sync-skill.sh       仓库 → ~/.workbuddy/skills/ 的部署副本（等价于 install.py --host workbuddy，保留旧习惯）
 ├── .gitignore
 ├── .gitattributes      全仓库 LF（`run_checks.sh` 带 CRLF 在 macOS/Linux 上无法执行）
 ├── references/         各段的详细做法
@@ -51,55 +51,52 @@ literature-meeting-deck/
 │   ├── telling.md            Ⅱb 讲述构想：四个问题、TALKING_PLAN.md 的格式、有输入大纲时怎么比对
 │   ├── outline.md            Ⅲ 大纲：每页写什么、先内容后版式、落页后对照构想回读、听众视角追问
 │   ├── layout.md             怎么读模板画像、选来源页、处理图；汇报人自绘示意图
-│   ├── toolchain.md          slidep 各命令的坑与正确用法、派生变体页
+│   ├── host-adapters.md      六项能力在各 agent 的工具名、技能目录、deck 引擎、迁移验证清单
+│   ├── toolchain.md          deck 引擎（默认 slidep）各命令的坑与正确用法、派生变体页
 │   ├── outputs.md            各步的完成条件与交付物
 │   ├── no-vision.md          不能看图时怎么工作
 │   └── capability-and-vision-tests.md   能做/不能做什么；换模型后要测什么
-└── scripts/            可执行的检查与构建工具（零模板常量、零案例路径）
-    ├── check_notes.py         Ⅱ：笔记自检（原句逐字、数值在原句里、类型、局限、图件登记）
-    ├── check_outline.py       Ⅲ：大纲逻辑检查（主张、依据、图件一致、承接、局限）
-    ├── profile_template.py    模板画像 → profile.json
-    ├── plan_figures.py        配图求解（穷举来源页与槽位，全局检查图件用法）
-    ├── crop_panels.py         原图面板边框检测、裁切、边缘检查
-    ├── build_pages.py         Ⅳ：逐页构建（复制来源页 → 换图 → set-text → 真实渲染量测 → lint）
-    ├── make_variant.py        派生变体页（需用户同意）
-    ├── measure_shot.py        截图像素量测
-    ├── readback_order.py      逐页回读页序（每页标题 = 大纲对应页、页码 = 页号）
-    ├── reverse_test_outline.py  用坏输入验证大纲检查器没退化（锚点绑定当前大纲）
-    ├── check_structure.py     六项之一：每页能溯源到模板页（变体：图片按变体判，外壳按模板原页判）
-    ├── check_layout.py        六项之一：图槽 padding、面积、变形
-    ├── check_fidelity.py      六项之一：页面上的数字反向查论文
-    ├── check_content.py       六项之一：落地字数对大纲、标题是否纯标签
-    ├── check_figures.py       六项之一：原图用法全局一致（整图/局部、面板重复）
-    └── run_checks.sh          六项成品检查一次跑完 + 状态
+├── scripts/            可执行的检查与构建工具（零模板常量、零案例路径）
+│   ├── deck_engine.py        deck 引擎门面：按能力分发，后端在 engines/，$DECK_ENGINE 选
+│   ├── engines/slidep.py     默认引擎（npm @tencent/slidep 的命令行；WorkBuddy 自带，其他宿主自装）
+│   ├── install.py            装到某宿主：复制文件、按宿主改写 front matter、--check 查漂移
+│   ├── check_notes.py        Ⅱ：笔记自检（原句逐字、数值在原句里、类型、局限、图件登记）
+│   ├── check_outline.py      Ⅲ：大纲逻辑检查（主张、依据、图件一致、承接、局限）
+│   ├── profile_template.py   模板画像 → profile.json
+│   ├── plan_figures.py       配图求解（穷举来源页与槽位，全局检查图件用法）
+│   ├── crop_panels.py        原图面板边框检测、裁切、边缘检查
+│   ├── build_pages.py        Ⅳ：逐页构建（复制来源页 → 换图 → set-text → 真实渲染量测 → lint）；只经 deck_engine 调引擎
+│   ├── make_variant.py       派生变体页（需用户同意）
+│   ├── measure_shot.py       截图像素量测
+│   ├── readback_order.py     逐页回读页序（每页标题 = 大纲对应页、页码 = 页号）
+│   ├── reverse_test_outline.py  用坏输入验证大纲检查器没退化（锚点绑定当前大纲）
+│   ├── check_structure.py    六项之一：每页能溯源到模板页（变体：图片按变体判，外壳按模板原页判）
+│   ├── check_layout.py       六项之一：图槽 padding、面积、变形
+│   ├── check_fidelity.py     六项之一：页面上的数字反向查论文
+│   ├── check_content.py      六项之一：落地字数对大纲、标题是否纯标签
+│   ├── check_figures.py      六项之一：原图用法全局一致（整图/局部、面板重复）
+│   └── run_checks.sh         六项成品检查一次跑完 + 状态（回读经 deck_engine）
+└── tests/              不随技能安装；改引擎、安装脚本或文档后跑
+    ├── test_deck_engine.py   引擎命令串逐字等价、坏引擎响亮失败
+    ├── test_install.py       front matter 往返无损、WorkBuddy 私有字段只差版本行、host.json 带版本
+    └── check_docs.py         正文无宿主专有词、引用可解析、版本一致、引擎外无命令串
 ```
 
-## 在仓库里的位置，以及怎么同步到 WorkBuddy
+## 安装到任一 agent
 
-本技能是 [`earthquake`](https://github.com/jupiter-thersday/earthquake) 仓库里的一个**子项目**（`literature-meeting-deck/`），仓库里以后可以并列放别的项目。仓库根目录只有这个子目录和一个占位的 `.gitkeep`。
-
-WorkBuddy 加载技能的规则是：`~/.workbuddy/skills/<名字>/SKILL.md`，**`SKILL.md` 必须在目录顶层**。所以部署到 WorkBuddy 的那份不能是仓库的检出（检出会把技能嵌在子目录里、多一层），只能是一份把子目录内容提到顶层的**普通副本**。Git 没有原生做法（稀疏检出会保留仓库根，仍然多一层），所以用一个脚本同步：
+技能格式遵循开放的 Agent Skills 规范。各宿主的技能目录和 front matter 差异由 `scripts/install.py` 处理：
 
 ```bash
-# 在仓库的 literature-meeting-deck/ 目录下
-bash sync-skill.sh            # 仓库 → ~/.workbuddy/skills/literature-meeting-deck/（默认）
-bash sync-skill.sh --check    # 只比对，两边不一致则退出码 1
-bash sync-skill.sh --reverse  # 部署副本 → 仓库（在技能目录里直接改了之后）
+python3 scripts/install.py --list                   # 认识哪些宿主、目录在哪、验证状态
+python3 scripts/install.py --host claude            # 装到 ~/.claude/skills/literature-meeting-deck/
+python3 scripts/install.py --host workbuddy         # 装到 ~/.workbuddy/skills/…（注入 WorkBuddy 私有 front matter）
+python3 scripts/install.py --host codex             # 装到 ~/.agents/skills/…
+python3 scripts/install.py --check                  # 已装的副本与源是否一致（退出码 1 = 漂移）
 ```
 
-**仓库是源。** 改技能在仓库里改、提交、推送，再跑一次 `sync-skill.sh`。`_versions/`（改前备份，已被 `.gitignore` 排除）不参与同步，两边各留各的。
+前置条件：shell + Python 3（含 Pillow）；Ⅳ 段构建需要 deck 引擎在 PATH 上（`python3 scripts/deck_engine.py info` 报 `"runs": true`），默认引擎是 npm 包 `@tencent/slidep`——WorkBuddy 自带，其他宿主 `npm i -g @tencent/slidep` 自装；Ⅰ 段需要任一能把 PDF 转成文本与图片的工具。各宿主的工具名、看图方式、迁移验证清单见 [`references/host-adapters.md`](references/host-adapters.md)。
 
-## 使用
-
-### 前置条件
-
-- WorkBuddy，且能调用 `slidep template-reuse`
-- Python 3 + Pillow（`check_layout.py`、`plan_figures.py` 需要；没有时如实说明，改为人工看图）
-- 提取 PDF 用的 `workbuddy-pdf`（或其他能把 PDF 转成文本与图片的工具）
-
-### 安装
-
-把本目录放到 WorkBuddy 的技能目录（`~/.workbuddy/skills/`），在 WorkBuddy 里触发「组会文献汇报」「文献汇报 PPT」「讲一篇文献」「按模板做汇报」「journal club」等词即可。
+装好后触发「组会文献汇报」「文献汇报 PPT」「讲一篇文献」「按模板做汇报」「journal club」等词，或 `/literature-meeting-deck`。
 
 ### 一句话开工
 
@@ -107,9 +104,16 @@ bash sync-skill.sh --reverse  # 部署副本 → 仓库（在技能目录里直�
 
 技能会按五段走：先确认全文和图件能取出来，再逐节记笔记并通过自检，然后合上论文写讲述构想，再落大纲、选版式，最后逐页真实渲染构建、跑六项检查、视觉与逻辑验收。
 
+## 在仓库里的位置
+
+本技能是 [`earthquake`](https://github.com/jupiter-thersday/earthquake) 仓库里的一个**子项目**（`literature-meeting-deck/`），仓库里以后可以并列放别的项目。仓库根目录只有这个子目录和一个占位的 `.gitkeep`。
+
+**仓库是源。** 改技能在仓库里改、提交、推送，再 `python3 scripts/install.py --host <宿主>` 部署。`_versions/`（改前备份，已被 `.gitignore` 排除）和 `tests/` 不随技能安装。
+
 ## 已知限制
 
-- 只在 Windows + Git Bash 上端到端验证过；路径逻辑的 macOS 分支做过隔离测试。
+- 端到端只在 Windows + Git Bash + `slidep` 引擎上验证过。Claude Code 上验证过：**加载**（启动调试日志显示技能进列表）、从其副本运行脚本、M5 真实材料回归（六项与基线逐行相同）、M6 重建一页；**调起未实测**（本机 Claude Code 凭据失效，与技能无关）。Codex / Gemini 未验证。
+- 其他 deck 引擎没有实测过。换引擎要过 `tests/test_deck_engine.py` 同款的等价与「不能静默放行」两条。
 - 忠实性检查对英文原文会误报（`greater than 30 degrees` vs `>30°`），只接受纯文本材料。
 - 脚本里没有任何一行执行视觉、OCR 或图像理解：图好不好看、面板是否裁切完整、图和文字是否说同一件事，都依赖模型或人。
 - 六项检查没有一项查「逻辑清不清」——这一步只能以听众身份读（见 `references/outline.md`「听众视角的逐页追问」）。
@@ -119,4 +123,4 @@ bash sync-skill.sh --reverse  # 部署副本 → 仓库（在技能目录里直�
 
 ## 版本
 
-当前 **v0.5.1**。版本号在 `SKILL.md` 的 front matter 里；改动记录见各 `references/*.md` 末尾的说明与 `run-log.md`。
+当前 **v0.6.0**（跨 agent 适配层：deck 引擎门面、宿主适配表、安装器；流程与规范不变）。版本号在 `SKILL.md` 的 front matter `metadata.version`；改动记录见各 `references/*.md` 末尾的说明。

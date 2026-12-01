@@ -3,7 +3,7 @@
 
 usage: python3 check_fidelity.py <deck.md> <material.txt> [--json out.json] [--allow "a, b, c"]
 
-<deck.md>     full-text readback of the deck, produced by `slidep inspect <deck.pptx> --out deck.md`
+<deck.md>     full-text readback of the deck, produced by `python3 deck_engine.py inspect <deck.pptx> --out deck.md`
 <material.txt> plain text of the source (paper, report, data). Concatenate several sources if needed.
 
 Direction matters. Checking "numbers from the source appear in the deck" (forward) cannot catch
@@ -67,7 +67,7 @@ def main():
     pages = re.split(r"\n## 第 (\d+) 页[：:]?[^\n]*\n", deck)[1:]
     if len(pages) < 2:
         # Zero pages parsed must never look like "every number traced".
-        sys.exit("readback has no '## 第 N 页' sections: not a slidep inspect output, or headings are formatted differently")
+        sys.exit("readback has no '## 第 N 页' sections: not a deck-engine readback (deck_engine.py inspect), or headings are formatted differently")
     pairs = list(zip(pages[0::2], pages[1::2]))
     if not pairs:
         sys.exit("readback page headings found but no page bodies: cannot check anything")

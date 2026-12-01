@@ -13,7 +13,7 @@
 | | |
 |---|---|
 | 输入 | 论文 PDF（或用户给的文本）、模板 `.pptx` |
-| 做什么 | 用 `workbuddy-pdf` 把全文提取成 `paper/content.md`，页面渲染成 `paper/pages/`；把原图按面板裁出来放 `paper/figs/`（`crop_panels.py find` 找边框 → 确认 → `crop` 裁 → `edge` 查是否切在实线上）；转换模板 `slidep template-reuse convert <模板.pptx> <run>` |
+| 做什么 | 用宿主的 PDF 工具（见 `host-adapters.md`）把全文提取成 `paper/content.md`，页面渲染成 `paper/pages/`；把原图按面板裁出来放 `paper/figs/`（`crop_panels.py find` 找边框 → 确认 → `crop` 裁 → `edge` 查是否切在实线上）；转换模板 `python3 scripts/deck_engine.py convert <模板.pptx> <run>` |
 | 产物 | `paper/content.md`、`paper/figs/`、`<run>/template/`、`<run>/source-view/` |
 | 完成 | 文本能搜到每个要用的数值和结论句；每张原图有整图 + 分面板；已裁面板的 `edge` 检查没有未解释的 `CUT ON`；模板 `convert` 返回 `ok` 且 `missingAssets` 为空 |
 | 不许 | 没读全文就往下走；图件只有整图没有分面板（后面配图会硬塞） |

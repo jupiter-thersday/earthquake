@@ -1,21 +1,20 @@
 ---
 name: literature-meeting-deck
-display_name: 组会文献汇报
-display_name_en: Literature Meeting Deck
 description: "在用户给定的 PPT 模板上做组会文献汇报。流程固定：论文 → 读取论文文档 → 讲述构想 → PPT 大纲 → PPT 制作，每段有必须交出的产物；用户给了大纲时先独立通读构想、再比对、出方案由用户定夺；对逻辑、图件、修改三类做法做强约束；目录样式、标题措辞、版式选择、字数等格式不定死，由文献和模板决定。内置模板画像、面板裁切、读笔记自检、配图求解、大纲逻辑检查、逐页构建和六项成品检查。触发词：组会文献汇报、文献汇报PPT、讲一篇文献、按模板做汇报、基于模板做PPT、用这个模板、在已有PPT上做文献汇报、journal club。"
-description_zh: "在已有 PPT 模板上做组会文献汇报：流程（论文→读取→讲述构想→大纲→制作）各自交产物；用户给大纲时先独立构想再比对；强约束的是逻辑、图件、修改的做法，不是格式；带模板画像、面板裁切、读笔记自检、配图求解、大纲检查、逐页构建和六项成品检查。"
-description_en: "Build a group-meeting literature-report deck on a user-supplied PPT template. Fixed workflow (paper -> read -> telling plan -> outline -> build), each with a required artefact; when the user supplies an outline, the model reads and plans independently first, then compares and proposes; hard constraints on logic, figures and revision practice rather than on format; with template profiling, panel cropping, reading-notes checks, figure planning, outline checks, page-by-page building and six deck checks."
-category: office
-version: 0.5.1
-allowed-tools: Bash, Read, Edit, Write, Glob, Grep, ViewImage
+compatibility: "需要 shell + Python 3（含 Pillow）；Ⅳ 段构建需要一个 deck 引擎（默认 slidep，npm 包 @tencent/slidep）。各 agent 的工具名与安装目录见 references/host-adapters.md"
+metadata:
+  version: "0.6.0"
+allowed-tools: Bash Read Edit Write Glob Grep
 ---
 
 # 组会文献汇报（literature-meeting-deck）
 
 在**用户给定的 PPT 模板**上制作组会文献汇报。模板决定长什么样，文献决定讲什么、按什么顺序讲。
 
-本技能不替代内置 PPT 技能的生成能力，而是在它之上加三层东西：
-**流程、做法规范、可执行的检查**。生成与写入仍走 `slidep template-reuse`。
+本技能不替代宿主内置 PPT 技能的生成能力，而是在它之上加三层东西：
+**流程、做法规范、可执行的检查**。生成与写入走 deck 引擎（`scripts/deck_engine.py`，默认后端 `slidep template-reuse`）。
+
+> 本技能与宿主无关：正文只提**能力**（跑命令、读写文件、看图、deck 引擎），不提任何一家的工具名。装到哪个 agent、各项能力由什么提供，见 `references/host-adapters.md`；安装用 `scripts/install.py`。
 
 ## 适用边界（先对照，不符合就停）
 
@@ -118,7 +117,7 @@ allowed-tools: Bash, Read, Edit, Write, Glob, Grep, ViewImage
 
 **这一步决定后面怎么验收，不能跳过。**
 
-对模板截图调用一次图片查看（`ViewImage`）。
+对模板截图调用一次**看图**能力（当前宿主的图片查看工具，见 `references/host-adapters.md` 的「看图」行）。
 
 - **成功** → 视觉能力 = 有。走「完整验收」。
 - **报错「模型无法接收图片」** → 视觉能力 = 无。走「数值验收 + 人工交接」。
@@ -129,11 +128,11 @@ allowed-tools: Bash, Read, Edit, Write, Glob, Grep, ViewImage
 ## 五、工具链在各段的位置
 
 ```
-Ⅰ   workbuddy-pdf 提取 → paper/content.md、paper/pages/
+Ⅰ   PDF 转文本与图片（宿主的 PDF 工具，见 host-adapters.md）→ paper/content.md、paper/pages/
     crop_panels.py find  → 原图里面板边框的候选框（只给候选，要确认）
     crop_panels.py crop  → paper/figs/fig<N><面板>.png（边框 + 留白，带上轴标签和面板字母）
     crop_panels.py edge  → 已裁面板四边是否切在实线上
-    slidep template-reuse convert → template/、source-view/
+    deck_engine.py convert → template/、source-view/
 Ⅱ   check_notes.py      → paper_notes.md 的自检（原句逐字、数值在原句里、类型、局限、图件登记）
                        （读与记本身没有脚本：读要人读，类型是人的判断）
 Ⅱb  （没有脚本：构想是人的判断）→ TALKING_PLAN.md；有输入大纲时加 COMPARISON.md
@@ -143,12 +142,12 @@ allowed-tools: Bash, Read, Edit, Write, Glob, Grep, ViewImage
     plan_figures.py     → plan.json（含 FIGURE CONFLICTS）
 Ⅳ   build_pages.py     → 逐页：复制来源页 → 换图 → set-text(dry-run 只报数) → 小标题折行拦截
                            → 建进 deck 副本 → 截图 → 像素量真实渲染 → 通过才 upsert → lint
-    slidep inspect      → readback.md（查残留，outline 查不到表格）
+    deck_engine.py inspect → readback.md（查残留，outline 查不到表格）
     run_checks.sh       → checks/ 六项 + 状态
-    slidep shots        → shots/（视觉验收用）
+    deck_engine.py shots  → shots/（视觉验收用）
 ```
 
-`<run>` 是转换时指定的目录，里面要有 `template/`、`slides/`（成品页 DSL）。可选的 `<run>/config.json` 覆盖检查阈值。
+`<run>` 是转换时指定的目录，里面要有 `template/`、`slides/`（成品页 DSL）。可选的 `<run>/config.json` 覆盖检查阈值。**deck 引擎**（转换、写页、截图、lint、回读）由 `scripts/deck_engine.py` 统一调用，后端可换（`$DECK_ENGINE`），默认 `slidep`；各宿主怎么装见 `references/host-adapters.md`。
 
 **逐页构建用 `build_pages.py`，不要手搓。** 它从 `profile.json` 读页码分母和无关标签，没有任何模板或案例常量。默认把页面 DSL 写到 `<run>/_build_tmp/`，**对副本试建不会碰 `slides/`**；只有加 `--live` 才写进运行的正式页面。
 
@@ -168,12 +167,13 @@ allowed-tools: Bash, Read, Edit, Write, Glob, Grep, ViewImage
 | **读完之后怎么想讲述：四个问题、TALKING_PLAN.md 的格式、有输入大纲时怎么比对** | `references/telling.md` |
 | 大纲怎么写、每页写什么 | `references/outline.md` |
 | 怎么读画像、怎么选页、怎么处理图 | `references/layout.md` |
-| `slidep` 各命令的坑与正确用法 | `references/toolchain.md` |
+| **装到哪个 agent、各项能力由什么提供、deck 引擎怎么换、迁移怎么验证** | `references/host-adapters.md` |
+| deck 引擎（默认 `slidep`）各命令的坑与正确用法 | `references/toolchain.md` |
 | 不能看图时怎么工作 | `references/no-vision.md` |
 | 各步的完成条件与交付物 | `references/outputs.md` |
 | **这个技能能做什么、不能做什么；换模型后要测什么** | `references/capability-and-vision-tests.md` |
 
-**换模型后的第一件事**：按 `capability-and-vision-tests.md` 的清单测试。这个技能本身不执行任何视觉判断，所有「看图」都靠模型；所以换了模型，视觉相关的结论要重新验证，不能沿用。
+**换模型后的第一件事**：按 `capability-and-vision-tests.md` 的清单测试。这个技能本身不执行任何视觉判断，所有「看图」都靠模型；所以换了模型，视觉相关的结论要重新验证，不能沿用。**换了 agent（宿主）**则按 `host-adapters.md` 的「迁移验证清单」走，六项里哪一项不过，技能就只能用到那一项之前的段。
 
 ## 六、输出状态
 
@@ -236,14 +236,14 @@ allowed-tools: Bash, Read, Edit, Write, Glob, Grep, ViewImage
 - **六项检查没有一项查「逻辑清不清」。** 「承接：」字段只查页号存不存在，不查上一页引出的问题下一页有没有接住；章内两条线之间的接缝、两层答案混在一页、对照排在机制之前、小结标题自我评价——这些在一份 36 页的真实稿子里六项全过，是用 `outline.md`「听众视角的逐页追问」读出来的。**数值检查全过 ≠ 逻辑清楚**，这一步只能读，读完把结论写进 `run-log.md`。
 - **大纲的「过渡」字段没有上版的出口**：`outputs.md` 一直写的是「讲稿用，不上版」，`make_edits` 一类的派生脚本也不消费它。衔接要上版，用模板原有的小标题（单行约 6 个汉字）或章末小结的「还没回答的」，不要指望「过渡」字段。
 - **`check_notes.py` 能查的和查不了的**：能查——原句是否逐字出自论文、数值栏的数是否都在原句里、类型是否四选一、局限是否有且原句真实、图件是否登记且文件存在、编号与占位符。**查不了「类型标得对不对」**：一条句子是作者自己的结论还是引用他人，是人的判断。脚本只给两条提醒（句子带引文编号却标「作者的结论」；措辞像局限却不是「作者的局限」），不判失败；逐条看过确认无误的，在「出处」栏写「类型已核：理由」即不再提醒。
-- slidep 的 `slide_count` 字段不可靠（曾对 21 页的 deck 回 1）；页数以 deck 内 `sldId` 计数为准。
-- **slidep 服务按路径缓存 deck**，写命令走缓存不走磁盘：覆盖同一路径的文件后再写，写进的是旧 deck。对副本量测时副本路径每次都要是新的（构建器已处理）；自己写脚本时要带上。新路径第一次写入可能回一次 `presentation is not open`，等 2 秒重试。
+- 引擎回的 `slide_count` 字段不可靠（曾对 21 页的 deck 回 1）；页数以 deck 内 `sldId` 计数为准（`build_pages.py` 已如此）。
+- **deck 引擎可能按路径缓存 deck**（`slidep` 后端实测如此）：写命令走缓存不走磁盘，覆盖同一路径的文件后再写，写进的是旧 deck。对副本量测时副本路径每次都要是新的（构建器已处理）；自己写脚本时要带上。新路径第一次写入可能回一次 `presentation is not open`，引擎层自动重试。换引擎后这两条要重新确认（`host-adapters.md` 迁移验证 M5/M6）。
 - **拆页、插页之后**，标题换行位置表、每页的 `edits`、「承接：Pxx」都按旧页号存着，必须跟着重映射；生成器写输出目录前先清空（旧文件会静默贴到新页号的页上）。
 - **每回合有 50 次删除配额**（`SAFE_DELETE_BULK_CONFIRM_REQUIRED`，`scope: turn`），**沙箱外跑也一样**。构建器每页要删自己的量测副本和截图目录，配额一满子进程就被杀。全量构建要能续跑：deck 页数即进度；被打断后不带 `--fresh` 再跑一次，一个回合里用掉的调用越多，续跑每轮能建的页越少。
 - **同一个 deck 上同时只能跑一个构建。** 两个构建同时追加时，每次调用都报成功、deck 页数也对，页序却错位并重复——数值检查全过，只有逐页回读页序（每页标题 = 大纲对应页、页码 = 页号）能发现。全量构建脚本要带 pid 锁；量测目录里的 `copy_pN_*.pptx` 是量测中的正常中间态，**不是**「上一个构建被杀了」的信号，不要据此再启一个。
 - **`set-text` 按位置继承 run 格式，写到模板的空段上就没有格式。** 模板那一栏的段落是「粗体标签 / 空行 / 粗体标签」，第 2 条要点正好落在空行上 → 没有字体、不加粗、渲染成细体灰字。**干跑、像素量测、lint 全部放行**，只有目视看得出。门禁 `run-format-lost`（写入后读回 DSL，被改写的框里有 run 的 `rPr` 不带 `typeface` 就拦页）+ 变体里给空段补一个带格式的空 run。**「格式」一类的缺陷量测查不出，必须目视。**
 - **全量构建脚本的输出，认「带 `page` 键的记录」，不认「最后一行 JSON」。** deck 原本不存在时，`build_pages` 先建空 deck 并打印一行 `{"created": true}`，这一行是序幕；子进程若在它之后没跑完，「最后一行」就是它，里面没有错误键，会被当成这页成功——deck 一直是空的，后面每页都被拒绝。没有页记录就重试，三次都没有按失败算。
-- **只在 Windows + Git Bash 上实机验证过。** 脚本已去掉写死的反斜杠路径、换行符统一为 LF，路径逻辑的 macOS 分支做过隔离测试，但整套流程没有在 macOS 上端到端跑过。页面 DSL 里的 `assets\..\..\` 反斜杠是 slidep 自己的格式（`convert` 的产物就是这么写的），不要「修正」成正斜杠。
+- **端到端只在 Windows + Git Bash + `slidep` 引擎上实机验证过。** 脚本已去掉写死的反斜杠路径、换行符统一为 LF，路径逻辑的 macOS 分支做过隔离测试，但整套流程没有在 macOS 上端到端跑过；其他 deck 引擎没有实测过。页面 DSL 里的 `assets\..\..\` 反斜杠是 `slidep` 引擎自己的格式（`convert` 的产物就是这么写的），不要「修正」成正斜杠。
 
 ## 禁止事项
 

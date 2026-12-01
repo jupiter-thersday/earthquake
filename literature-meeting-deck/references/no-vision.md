@@ -19,9 +19,9 @@
 | 成品是否保留了模板结构 | `check_structure.py` | 高 |
 | 图在槽里有多少是白边 | `check_layout.py` 的 `padding_estimate` | 高 |
 | 数值是否都能溯源 | `check_fidelity.py` | 高 |
-| 文字是否装得下 | `set-text --dry-run` | 中（替代字体量宽） |
-| 元素是否溢出/重叠 | `slidep lint` | 高 |
-| 是否有旧内容残留 | `slidep inspect` 全文回读 | 高 |
+| 文字是否装得下 | 引擎的 `set_text(dry_run=True)` | 中（替代字体量宽） |
+| 元素是否溢出/重叠 | deck 引擎的 lint（`build_pages.py` 每页自动跑） | 高 |
+| 是否有旧内容残留 | deck 引擎的全文回读（`deck_engine.py inspect` → `readback.md`） | 高 |
 | 文献图的面板边框 | `crop_panels.py find`（暗行程检测） | 中（只有画了外围框线的面板才找得到；面板内部带框的子图也会被报） |
 | 已裁面板是否切在实线上 | `crop_panels.py edge` | 中（证明没切在线上，不证明没切掉标签） |
 | 图好不好看、留白合不合理、阅读顺序对不对 | — | **做不到** |

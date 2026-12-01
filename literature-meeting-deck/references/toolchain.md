@@ -1,4 +1,6 @@
-# 工具链：`slidep template-reuse` 的坑与正确用法
+# 工具链：deck 引擎（默认 `slidep`）的坑与正确用法
+
+> 这里的命令是 `slidep` 后端的。脚本不直接调它们，而是经 `scripts/deck_engine.py` 按能力调用；手工调试时可以直接用。换引擎（`$DECK_ENGINE`）后，本文件的坑要重新确认（`host-adapters.md` 迁移验证 M5/M6）。
 
 平台相关的坑集中在下面的「路径」一节。
 

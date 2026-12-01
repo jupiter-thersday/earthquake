@@ -47,43 +47,34 @@ or shape ids.
 """
 import argparse, json, os, re, shutil, subprocess, sys, time, zipfile
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import deck_engine  # the one module allowed to name the deck tool; build_pages asks for capabilities
+
 PIC = re.compile(r'<Picture id="(\w+)" src="([^"]+)"')
 
 
+def engine():
+    """The deck engine for this build (chosen by $DECK_ENGINE; see deck_engine.py)."""
+    return deck_engine.get_backend()
+
+
+ENG = None  # created lazily so that `--help` and the pure-text paths never touch the tool
+
+
 def run(cmd, retries=3):
-    """Run a slidep command and return (last JSON object on stdout, returncode).
+    """Compatibility shim kept for callers that still pass a command string: it is NOT supported
+    and fails loudly. The build goes through `eng().<capability>()` instead, so no slidep command
+    string remains in this file."""
+    raise SystemExit(f"build_pages.py no longer runs raw command strings ({cmd[:60]!r}); "
+                     f"use the deck engine: eng().upsert / shots / set_text / lint / inspect")
 
-    The slidep service occasionally answers `presentation is not open` (HTTP 500) on a request
-    that succeeds when repeated. That is transient, so retry it a few times with a short pause.
-    Any other failure is returned at once."""
 
-    def last_json(out):
-        """The last JSON object printed on stdout. Most commands print one line; `shots` prints a
-        multi-line object (and a `converter version:` banner first), so a lone `{` line is not a
-        result - the whole tail has to parse."""
-        lines = out.splitlines()
-        for i, line in enumerate(lines):
-            if line.strip().startswith("{"):
-                try:
-                    return json.loads("\n".join(lines[i:]))
-                except ValueError:
-                    pass
-        return None
-
-    r, rc = {"ok": False}, 1
-    for attempt in range(retries):
-        p = subprocess.run(cmd, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        out = (p.stdout or "").strip()
-        r, rc = {"ok": False, "raw": out[-300:], "err": (p.stderr or "")[-300:]}, p.returncode
-        j = last_json(out)
-        if j is not None:
-            r, rc = j, p.returncode
-        blob = json.dumps(r, ensure_ascii=False)
-        if "presentation is not open" in blob and attempt < retries - 1:
-            time.sleep(2.0)
-            continue
-        break
-    return r, rc
+def eng():
+    global ENG
+    if ENG is None:
+        ENG = engine()
+    return ENG
 
 
 def deck_pages(deck):
@@ -117,15 +108,8 @@ def fix_page_number(s, page, total, profile):
             s = s[:st] + s[en + 2:]
     return s
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-
-# Diagnostics of `slidep lint` that only restate the substitute-font measurement. `lint` logs
-# "couldn't load font ... falling back to Sans", so its text-slot-overflow is the same unreliable
-# number as the dry-run's. It is accepted ONLY after the real render has been measured and passed.
-# Every other diagnostic (overlap, containment, zero size/position, no-overflow) still fails the
-# page: those are about geometry and resources, and may be real.
 FONT_ONLY_DIAGNOSTICS = frozenset({"text-slot-overflow"})
-# `slidep lint` warns that a text box reads exactly as on the source page ("confirm it is meant to
+# The engine's lint warns that a text box reads exactly as on the source page ("confirm it is meant to
 # stay, or was missed"): a warning, with the box ids only inside its message text. It is accepted
 # when every box it names is one the plan DECLARES as kept (keep_template_text) and the build
 # verified the declaration against the two page files (see kept_text_problem). A page title that
@@ -209,12 +193,8 @@ def upsert(a, dsl_file, idx, deck=None):
     deck = deck or a.deck
     tdir = os.path.join(a.run, "template")
     theme = os.path.join(tdir, "theme.json")
-    th = f' --theme "{theme}"' if os.path.isfile(theme) else ""
-    if a.append:
-        cmd = f'slidep upsert-dsl "{deck}" --dsl-file "{dsl_file}" --project-dir "{tdir}"{th} --strict-resources'
-    else:
-        cmd = f'slidep upsert-dsl "{deck}" --dsl-file "{dsl_file}" --page-index {idx} --project-dir "{tdir}"{th} --strict-resources'
-    r, _ = run(cmd)
+    th = theme if os.path.isfile(theme) else None
+    r, _ = eng().upsert(deck, dsl_file, tdir, idx if not a.append else None, th)
     return r
 
 
@@ -227,7 +207,7 @@ def ensure_deck(a, profile):
     ch = (profile.get("canvas") or {}).get("height")
     if not cw or not ch:
         sys.exit(f"MISSING INPUT: deck {a.deck} does not exist and profile.json has no canvas size to create it at")
-    r, _ = run(f'slidep create "{a.deck}" --width {int(cw)} --height {int(ch)}')
+    r, _ = eng().create(a.deck, int(cw), int(ch))
     if not r.get("ok") or not os.path.isfile(a.deck):
         sys.exit(f"FAILED TO CREATE: deck {a.deck} ({json.dumps(r, ensure_ascii=False)[:200]})")
     print(json.dumps({"deck": a.deck, "created": True, "canvas": [int(cw), int(ch)]}, ensure_ascii=False))
@@ -268,8 +248,8 @@ def _verdict_on_copy(a, page, dsl_file, idx, title_id, body_ids, work, copy, acc
         return False, {"stage": "measure-upsert", "error": {"ok": False, "raw": f"copy has {have} pages after upsert, page {page} is not there"}}
     shots = os.path.join(work, "shots")
     shutil.rmtree(shots, ignore_errors=True)
-    r, _ = run(f'slidep template-reuse shots "{copy}" "{shots}" --pages {page} --long-edge 1280')
-    # slidep names a screenshot with a two-digit page number: page 1 is 01.png (a test that only
+    r, _ = eng().shots(copy, shots, page, 1280)
+    # the engine names a screenshot with a two-digit page number: page 1 is 01.png (a test that only
     # ever used two-digit page numbers hid this). Its `complete` flag means "every page of the deck
     # was rendered", which is never true when one page is asked for, so it is not a failure signal;
     # the screenshot file itself is.
@@ -479,7 +459,7 @@ def build_page(a, page, src, imgs, profile, total, title_id=None, body_ids=None,
     dry_over, edited_ids = {}, []
     if os.path.isfile(ep):
         edited_ids = list(json.load(open(ep, encoding="utf-8")).keys())
-        r, _ = run(f'slidep template-reuse set-text "{dst}" --dry-run --project-dir "{tdir}" --edits-file "{ep}"')
+        r, _ = eng().set_text(dst, tdir, ep, dry_run=True)
         if r.get("ok") is False and "fit" not in r:
             return {"page": page, "stage": "dry-run", "error": r}
         dry_over = {x["id"]: x["overflow"] for x in r.get("fit", []) if x.get("overflow", 0) > 0}
@@ -506,7 +486,7 @@ def build_page(a, page, src, imgs, profile, total, title_id=None, body_ids=None,
                     "hint": "a text box no measurement covers would wrap; shorten it to the box's one-line width, or name it in the plan's body list so the real render measures it"}
         # The dry-run measures with a substitute font, so an overflow is not a verdict. The text is
         # written, and the real render decides below (rendered_verdict).
-        r, _ = run(f'slidep template-reuse set-text "{dst}" --edits-file "{ep}" --project-dir "{tdir}"')
+        r, _ = eng().set_text(dst, tdir, ep)
         if not r.get("ok"):
             return {"page": page, "stage": "set-text", "error": r}
         # `set-text` writes each new paragraph into the FIRST RUN OF THE TEMPLATE'S PARAGRAPH AT THE
@@ -589,7 +569,7 @@ def build_page(a, page, src, imgs, profile, total, title_id=None, body_ids=None,
     r = upsert(a, dst, idx)
     if not r.get("ok") or r.get("failures"):
         return {"page": page, "written": False, "stage": "upsert", "error": r}
-    r, _ = run(f'slidep lint "{a.deck}" --dsl-file "{dst}" --page-index {idx} --project-dir "{tdir}"')
+    r, _ = eng().lint(a.deck, dst, tdir, idx)
     lint_ok, diag = lint_accepts(r, measured, keep_template_text)
     # `written` tells the caller which kind of failure this is. False: the page is NOT in the deck,
     # nothing to undo. True with lint_ok False: the page IS in the deck and has to be rebuilt in
@@ -638,7 +618,7 @@ def main():
         if not os.path.exists(p):
             sys.exit(f"MISSING INPUT: {what} at {p}")
     if not os.path.isdir(os.path.join(a.run, "template", "slides")):
-        sys.exit(f"MISSING INPUT: {a.run}/template/slides (run `slidep template-reuse convert` first)")
+        sys.exit(f"MISSING INPUT: {a.run}/template/slides (convert the template first: python3 deck_engine.py convert <template.pptx> <run>)")
     profile = json.load(open(prof_path, encoding="utf-8"))
     plan = json.load(open(a.plan, encoding="utf-8"))
     if not plan:

@@ -4,7 +4,7 @@
 usage: python3 profile_template.py <template_dir> [--json out.json]
 
 <template_dir> is the `template/` folder produced by
-`slidep template-reuse convert` (contains slides/NN.slide, theme.json, manifest.json).
+the deck engine's convert (contains slides/NN.slide, theme.json, manifest.json).
 
 Output: a JSON profile describing every slide (pictures, tables, text slots,
 page-number fields) plus deck-level facts (navigation shape, page-number shape,
@@ -53,7 +53,7 @@ def slide_profile(path, canvas_w=1280, canvas_h=720):
         tables.append({"id": m, "left": float(NUM("left", b) or 0), "top": float(NUM("top", b) or 0),
                        "width": float(NUM("width", b) or 0), "height": float(NUM("height", b) or 0),
                        "cell_text_count": len(re.findall(r"text:", body)),
-                       "_note": "row/col structure must be read with `slidep inspect`; not derived here"})
+                       "_note": "row/col structure must be read with the deck engine's inspect (deck_engine.py); not derived here"})
     texts = TEXT.findall(s)
     # Page number: a <p:fld> run (auto page field) and, in the SAME shape, a "/NN" text run.
     # A template may carry unrelated "/NN" labels elsewhere (e.g. a vertical side tag), so the

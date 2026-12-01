@@ -4,7 +4,7 @@
 usage: python3 check_structure.py <template_dir> <deck_pptx> <run>/slides [--json out.json]
 
 <run>/slides holds the deck's page DSL files (NN.slide). Each one should still carry its
-`template-source` marker (written by `slidep template-reuse convert`), which names the template
+`template-source` marker (written by the deck engine's convert), which names the template
 page it was copied from. This script verifies, per page:
 
   source_marker     the template page the deck page claims to come from (required)
