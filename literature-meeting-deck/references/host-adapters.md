@@ -59,7 +59,7 @@ python3 scripts/install.py --host claude --check   # 只比对部署副本与源
 
 它做四件事：按宿主算出目录；复制技能文件（不含 `_versions/`、`tests/`、`.git*`）；按宿主改写 front matter（WorkBuddy 注入私有字段，其他宿主只留开放字段）；写一行 `host.json` 记「装到哪个宿主、哪一版、什么时候」，供 `--check` 查漂移。`--check` 只比对，不写。
 
-从仓库的子目录装（本技能是 `earthquake` 仓库的 `literature-meeting-deck/`），在子目录里跑上面的命令即可；旧脚本 `sync-skill.sh` 等价于 `install.py --host workbuddy`，保留是为了不打断已有习惯。
+从仓库的子目录装（本技能是 `earthquake` 仓库的 `literature-meeting-deck/`），在子目录里跑上面的命令即可。旧脚本 `sync-skill.sh` 现在只是 `install.py --host workbuddy` 的薄包装（`--check` 同理），保留是为了不打断已有习惯。**不要再用整目录拷贝的方式部署**：源 `SKILL.md` 是宿主中立的，直接覆盖会把 WorkBuddy 的私有字段抹掉；整目录 `diff` 也永远报漂移。`sync-skill.sh --reverse` 只拷 `README.md`、`references/`、`scripts/`，**不拷 `SKILL.md`**（部署版带着私有字段，源必须保持开放格式）——在部署版上改了 SKILL.md 的正文，要手工把 `---` 以下的正文搬回源。
 
 ## 四、deck 引擎
 

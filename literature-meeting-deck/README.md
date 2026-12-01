@@ -42,7 +42,7 @@
 literature-meeting-deck/
 ├── SKILL.md            技能入口（宿主中立）：适用边界、五段流程、三类规范、输出状态、已知限制
 ├── README.md           本文件
-├── sync-skill.sh       仓库 → ~/.workbuddy/skills/ 的部署副本（等价于 install.py --host workbuddy，保留旧习惯）
+├── sync-skill.sh       WorkBuddy 部署的薄包装：转调 install.py --host workbuddy（--check 同理）；--reverse 不拷 SKILL.md
 ├── .gitignore
 ├── .gitattributes      全仓库 LF（`run_checks.sh` 带 CRLF 在 macOS/Linux 上无法执行）
 ├── references/         各段的详细做法
