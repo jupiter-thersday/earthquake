@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# slidep service log (created when the service is started from this directory)
+.slidep/
+
+# Pre-edit backups kept by the revision rule (C2). Local history, not project content.
+_versions/
+
+# Run artefacts: these are produced inside a run directory, never inside the skill
+*.pptx
+*.lock
+shots*/
+_build_tmp/
+edits*/
+checks/
+readback.md
+run-log.md
+STORY.md
+TALKING_PLAN.md
+COMPARISON.md
+paper_notes.md
+need.json
+plan.json
+plan_v2.json
+fix_plan.json
+profile.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.idea/
+.vscode/

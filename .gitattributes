@@ -1,0 +1,9 @@
+# Keep line endings stable across platforms. CRLF in the shell script breaks
+# `./run_checks.sh` on macOS/Linux ("bad interpreter"), and mixed endings in the
+# Python and Markdown files make diffs noisy. Everything in this repo is text
+# authored with LF; store it as LF and check it out as LF, whatever core.autocrlf says.
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
