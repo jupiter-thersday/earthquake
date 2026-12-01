@@ -42,6 +42,7 @@
 literature-meeting-deck/
 ├── SKILL.md            技能入口：适用边界、五段流程、三类规范、输出状态、已知限制
 ├── README.md           本文件
+├── sync-skill.sh       仓库 → ~/.workbuddy/skills/ 的部署副本（见下「在仓库里的位置」）
 ├── .gitignore
 ├── .gitattributes      全仓库 LF（`run_checks.sh` 带 CRLF 在 macOS/Linux 上无法执行）
 ├── references/         各段的详细做法
@@ -72,6 +73,21 @@ literature-meeting-deck/
     ├── check_figures.py       六项之一：原图用法全局一致（整图/局部、面板重复）
     └── run_checks.sh          六项成品检查一次跑完 + 状态
 ```
+
+## 在仓库里的位置，以及怎么同步到 WorkBuddy
+
+本技能是 [`earthquake`](https://github.com/jupiter-thersday/earthquake) 仓库里的一个**子项目**（`literature-meeting-deck/`），仓库里以后可以并列放别的项目。仓库根目录只有这个子目录和一个占位的 `.gitkeep`。
+
+WorkBuddy 加载技能的规则是：`~/.workbuddy/skills/<名字>/SKILL.md`，**`SKILL.md` 必须在目录顶层**。所以部署到 WorkBuddy 的那份不能是仓库的检出（检出会把技能嵌在子目录里、多一层），只能是一份把子目录内容提到顶层的**普通副本**。Git 没有原生做法（稀疏检出会保留仓库根，仍然多一层），所以用一个脚本同步：
+
+```bash
+# 在仓库的 literature-meeting-deck/ 目录下
+bash sync-skill.sh            # 仓库 → ~/.workbuddy/skills/literature-meeting-deck/（默认）
+bash sync-skill.sh --check    # 只比对，两边不一致则退出码 1
+bash sync-skill.sh --reverse  # 部署副本 → 仓库（在技能目录里直接改了之后）
+```
+
+**仓库是源。** 改技能在仓库里改、提交、推送，再跑一次 `sync-skill.sh`。`_versions/`（改前备份，已被 `.gitignore` 排除）不参与同步，两边各留各的。
 
 ## 使用
 
