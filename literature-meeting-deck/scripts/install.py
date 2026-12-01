@@ -217,7 +217,11 @@ def check(host=None, dest=None):
     for h in hosts:
         dst = os.path.abspath(os.path.expanduser(dest or HOSTS[h]["dir"]))
         if not os.path.isdir(dst):
-            print(f"{h:10s} NOT INSTALLED  ({dst})"); bad += 1; continue
+            print(f"{h:10s} NOT INSTALLED  ({dst})")
+            # Asking about one host and finding nothing is a failure; sweeping all hosts, it is not.
+            if host or dest:
+                bad += 1
+            continue
         want = copy_tree(dst, dry=True)
         # SKILL.md is compared as text after the host rewrite (below), never byte for byte: the
         # deployed front matter is rewritten on purpose, so a byte compare would always "differ".
